@@ -9,7 +9,6 @@ GitHub Actions builds and uploads releases with [BigWigsMods/packager](https://g
 - **What's in the zip:** the addon files, `LICENSE` and the generated `CHANGELOG.md`. `.pkgmeta` leaves out the README, `docs`, `tests` and `logos`.
 
 ## Setup
-
 This is already done for Potion Mixer, and is listed here for reference:
 
 1. The project IDs are in `PotionMixer/PotionMixer.toc`, as `## X-Curse-Project-ID: 1830713` and `## X-Wago-ID: kNMPl3Gz`. CurseForge shows the ID in the "About Project" box, and Wago on its developer dashboard.
