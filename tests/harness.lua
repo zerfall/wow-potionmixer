@@ -76,6 +76,13 @@ local ITEMS = {
                 en = "Use: Restores 900 to 1500 mana at the cost of 600 to 1000 life. (2 Min Cooldown)",
                 de = "Benutzen: Stellt 900 bis 1500 Manapunkt(e) wieder her, wobei 600 bis 1000 Punkt(e) Leben verbraucht wird. (2 Min Abklingzeit)" },
     [2589]  = { name = "Linen Cloth", class = 7, ilvl = 5, req = 0 },
+    [14530] = { name = "Heavy Runecloth Bandage", class = 0, ilvl = 58, req = 0, firstAid = 225,
+                en = "Use: Heals 2000 damage over 8 sec.",
+                de = "Benutzen: Heilt 8 Sek. lang 2000 Punkt(e) Schaden.",
+                fr = "Utiliser\194\160: Rend 2000 points de vie en 8 sec." }, -- as Linen Bandage's frFR text
+    [99005] = { name = "Forever Bandage", class = 0, ilvl = 30, req = 0,
+                en = "Use: Heals 1,200 damage over 8 sec.",
+                de = "Benutzen: Heilt 8 Sek. lang 1.200 Punkt(e) Schaden." },
 
     -- food and drink
     [4540]  = { name = "Tough Hunk of Bread", class = 0, ilvl = 5, req = 1, food = true,
@@ -184,7 +191,7 @@ local function NewWorld(opts)
         unknownMethods = {}, violations = {}, bags = {}, cooldown = nil, gcd = nil,
         level = opts.level or 60, bindings = {}, mods = {}, used = {}, errors = {},
         cached = {}, locale = opts.locale or "en", scans = 0, inBattleground = false,
-        spellMissing = {}, spellRequests = {},
+        spellMissing = {}, spellRequests = {}, firstAid = opts.firstAid or 300,
     }
     -- Each item with a "Use:" text has spell 50000 + itemID; listed items start with it not loaded.
     local function SpellOf(id)
@@ -245,6 +252,7 @@ local function NewWorld(opts)
         function M:SetUserPlaced(v) self._userPlaced = v end
         function M:SetMovable() end
         function M:SetClampedToScreen() end
+        function M:SetClampRectInsets(l, r, t, b) self._clampInsets = { l, r, t, b } end
         function M:RegisterForDrag() end
         function M:RegisterForClicks(...) self._clicks = { ... } end
         function M:CreateTexture(_, layer, _, sublevel)
@@ -353,6 +361,7 @@ local function NewWorld(opts)
     env.InCombatLockdown = function() return W.lockdown end
     env.IsShiftKeyDown = function() return W.mods.shift == true end
     env.UnitLevel = function() return W.level end
+    env.UnitClass = function() local class = opts.class or "MAGE" return class, class, 0 end
     env.GetBindingKey = function(cmd) return W.bindings[cmd] end
     env.GetBindingText = function(key, abbrev) return abbrev and (key:gsub("SHIFT%-", "s-")) or key end
 
@@ -392,6 +401,7 @@ local function NewWorld(opts)
             if not item then return false, false end
             if item.bgOnly and not W.inBattleground then return false, false end
             if item.food and W.lockdown then return false, false end -- can't eat or drink in combat
+            if item.firstAid and W.firstAid < item.firstAid then return false, false end
             return W.level >= (item.req or 0), false
         end,
         RequestLoadItemDataByID = function() end,
@@ -513,13 +523,17 @@ local function NewWorld(opts)
             for id in (text or ""):gmatch("/use item:(%d+)") do TryUse(tonumber(id)) end
         elseif actionType == "item" then
             local item = Lookup(button, prefix, "item", "1")
-            if item then TryUse(tonumber(item:match("item:(%d+)"))) end
+            if item then
+                W.lastUnit = Lookup(button, prefix, "unit", "1")
+                TryUse(tonumber(item:match("item:(%d+)")))
+            end
         end
         if #W.used > before then W.Fire("BAG_UPDATE_COOLDOWN"); W.BagChanged() end
         return actionType
     end
     local BUTTON_NAMES = { healing = "PotionMixerHealingButton", mana = "PotionMixerManaButton",
-                           food = "PotionMixerFoodButton", drink = "PotionMixerDrinkButton" }
+                           food = "PotionMixerFoodButton", drink = "PotionMixerDrinkButton",
+                           bandage = "PotionMixerBandageButton" }
     function W.Button(key) return env[BUTTON_NAMES[key]] end
     function W.Hover(button) button._scripts.OnEnter(button) end
     function W.TooltipText() return table.concat(env.GameTooltip._lines, "\n") end
@@ -551,14 +565,16 @@ do
         [929] = "instant h280-360", [13446] = "instant h1050-1750",
         [2455] = "instant m140-180", [3385] = "instant m280-360", [2456] = "instant h90-150 m90-150",
         [18253] = "instant h1440-1760 m1440-1760", [17348] = "instant h980-1260", [99001] = "instant h2000-2400",
-        [1251] = "nil", [5512] = "instant h100-100", [12662] = "nil", [99002] = "nil", [99004] = "nil",
+        [1251] = "bandage h66-66", [14530] = "bandage h2000-2000", [99005] = "bandage h1200-1200", [5512] = "instant h100-100", [12662] = "nil", [99002] = "nil", [99004] = "nil",
         [4540] = "seated h61.2-61.2", [159] = "seated m151.2-151.2", [1179] = "seated m437-437",
         [8950] = "seated h2065-2065", [8076] = "seated h2065-2065", [13724] = "seated h2065-2065 m4240-4240",
         [20452] = "seated h2065-2065 wellfed", [21023] = "seated h2452-2452 wellfed",
         [8766] = "seated m2821-2821", [8079] = "seated m4038-4038", [99003] = "seated h3500-3500",
     }
     local forever = { [4540] = "seated h59-59", [159] = "seated m151-151", [5512] = "instant h120-120" }
-    local byLocale = { fr = forever, es = forever }
+    local french = { [1251] = "nil", [14530] = "nil" } -- frFR bandages read like any heal over time
+    for id, want in pairs(forever) do french[id] = want end
+    local byLocale = { fr = french, es = forever }
     for id, want in pairs(expect) do
         for _, loc in ipairs({ "en", "de", "fr", "es" }) do
             local line = ITEMS[id][loc]
@@ -584,7 +600,9 @@ do
     eq(amounts("Uso: Restaura 90 al 150 p. de maná y 90 al 150 p. de salud. (2 Min Reutilización)"), "instant h90-150 m90-150", "esMX rejuvenation")
     eq(amounts("Uso: Restaura 150 al 170 p. de salud al instante, pero también recibes daño equivalente a un 75% de esa cantidad en el tiempo."), "instant h150-170", "esMX discolored potion")
     eq(amounts("Uso: Restaura 900 al 1500 p. de maná con un costo de 600 al 1000 p. de vida. (2 Min Reutilización)"), "nil", "esMX rune rejected")
-    eq(amounts("Uso: Sana 66 p. de daño durante 6 s."), "nil", "esMX bandage")
+    eq(amounts("Uso: Sana 66 p. de daño durante 6 s."), "bandage h66-66", "esMX bandage")
+    eq(amounts("Benutzen: Heilt 8 Sek. lang 2000 |4Punkt:Punkte; Schaden."), "bandage h2000-2000", "deDE bandage with plural escape")
+    eq(amounts("Use: Heals 66 damage every 6 sec."), "nil", "not over time: no bandage")
     eq(amounts("Uso: Restaura 2065 p. de salud durante 30 s. Debes permanecer sentado mientras comes. Debes permanecer sentado mientras comes. Si lo haces durante al menos 10 s, quedarás bien alimentado y obtendrás 20 p. de fuerza durante 15 min."), "seated h2065-2065 wellfed", "esMX buff food")
     eq(amounts("Uso: Restaura 2065 p. de salud y 4240 p. de maná durante 30 s. Debes permanecer sentado mientras comes."), "seated h2065-2065 m4240-4240", "esMX manna biscuit")
     eq(amounts("Benutzen: Stellt 280 bis 360 |4Punkt:Punkte; Gesundheit wieder her."), "instant h280-360", "deDE plural escape |4")
@@ -606,6 +624,7 @@ do
     local heal, mana = W.Button("healing"), W.Button("mana")
     local food, drink = W.Button("food"), W.Button("drink")
     check(heal and mana and food and drink, "all four buttons exist")
+    eq(W.Button("bandage"), nil, "no bandage button for a class with mana")
     eq(heal.icon._texture, "icon:118", "healing placeholder icon")
     eq(mana.icon._texture, "icon:2455", "mana placeholder icon")
     eq(food.icon._texture, "icon:4540", "food placeholder icon")
@@ -688,6 +707,7 @@ do
     eq(W.Ids("mana"), "2455,2456", "mana ranking; no runes, no drink")
     eq(W.Ids("food"), "4540", "bread on the food button; bandage and tonic ignored")
     eq(W.Ids("drink"), "159", "water on the drink button")
+    eq(W.Ids("bandage"), "1251", "bandage ranked on its own list")
 
     W.Click(heal)
     eq(W.used[#W.used], 929, "plain click uses top potion")
@@ -926,6 +946,87 @@ do -- an unknown Forever food, found through its tooltip
     eq(W.ns.lastRankings.food.top.itemID, 99003, "unknown food found after item info arrives")
     eq(W.ns.lastRankings.food.top.max, 3500, "thousands separator in food")
     eq(W.ns.lastRankings.food.top.source, "tooltip", "food amount from tooltip")
+end
+
+---------------------------------------------------------------------------
+-- 4b. A class without mana: bandage in the mana potion's place, no drink
+---------------------------------------------------------------------------
+do
+    local W = NewWorld({ class = "WARRIOR", firstAid = 150 })
+    W.Login()
+    local heal, bandage, food = W.Button("healing"), W.Button("bandage"), W.Button("food")
+    check(heal and bandage and food, "warrior: healing, bandage and food buttons exist")
+    eq(W.Button("mana"), nil, "warrior: no mana potion button")
+    eq(W.Button("drink"), nil, "warrior: no drink button")
+    check(bandage._parent == heal._parent, "bandage shares the potion holder")
+    eq(bandage._point[1] .. ":" .. bandage._point[3], "RIGHT:RIGHT", "bandage on the right, where mana would be")
+    eq(food._point[1] .. ":" .. food._point[3], "LEFT:LEFT", "food stays on the left")
+    eq(food._parent._w, 98, "food holder keeps the pair's width")
+    eq(table.concat(food._parent._clampInsets, ","), "0,-53,0,0", "empty half of the food holder may leave the screen")
+    eq(heal._parent._clampInsets, nil, "potion holder clamps as a whole")
+    eq(bandage.icon._texture, "icon:1251", "bandage placeholder icon")
+    eq(bandage.icon._desat, true, "bandage placeholder desaturated")
+    eq(bandage._attrs["shift-type1"], "", "bandage: shift-type1 is NOOP")
+    eq(bandage._attrs["unit"], "player", "bandage is used on the player")
+    eq(heal._attrs["unit"], nil, "potions have no unit")
+    W.Hover(bandage)
+    check(W.TooltipText():find("No bandage in your bags", 1, true), "empty bandage tooltip text")
+    bandage._scripts.OnLeave(bandage)
+
+    W.SetBags({ { 1251, 20 }, { 14530, 4 }, { 99005, 7 }, { 118, 2 }, { 2455, 1 }, { 159, 5 }, { 4540, 3 }, { 99004, 1 } })
+    W.BagChanged()
+    eq(W.Ids("bandage"), "99005,1251,14530", "bandages by amount; one needing more First Aid last")
+    eq(W.Ids("health"), "118", "bandages aren't healing potions")
+    eq(bandage.icon._texture, "icon:99005", "best usable bandage shown")
+    eq(bandage.count._text, "7", "bandage count")
+    eq(bandage._attrs["*type1"], "item", "bandage uses the top item only")
+    eq(bandage._attrs["*item1"], "item:99005", "bandage item attribute")
+    eq(bandage._attrs["*macrotext1"], nil, "bandage has no macro")
+    eq(heal._attrs["*type1"], "macro", "healing potion still a macro")
+    W.Hover(bandage)
+    local tip = W.TooltipText()
+    check(tip:find("> Forever Bandage  x7  (1200)", 1, true), "bandage tooltip marks the used one:\n" .. tip)
+    check(tip:find("Heavy Runecloth Bandage  x4  (2000)  - not usable now", 1, true), "unusable bandage listed with its reason")
+    bandage._scripts.OnLeave(bandage)
+
+    W.EnterCombat()
+    W.Click(bandage)
+    eq(W.used[#W.used], 99005, "bandage usable in combat")
+    eq(W.lastUnit, "player", "click bandages the player")
+    eq(bandage.count._text, "6", "count follows in combat")
+    eq(bandage.cooldown._cd, nil, "no potion cooldown on the bandage")
+    W.LeaveCombat()
+    eq(#W.violations, 0, "warrior: no protected calls in lockdown")
+
+    W.firstAid = 300
+    W.BagChanged()
+    eq(bandage._attrs["*item1"], "item:14530", "better bandage once First Aid allows")
+
+    W.printed = {}
+    W.env.SlashCmdList.POTIONMIXER("list")
+    local out = table.concat(W.printed, "\n")
+    check(out:find("bandages:", 1, true) and out:find("Heavy Runecloth Bandage", 1, true), "/pmix list shows bandages")
+    check(not out:find("mana potions:", 1, true) and not out:find("drink:", 1, true), "/pmix list has no mana or drink lists:\n" .. out)
+    local unknown = {}
+    for k in pairs(W.unknownMethods) do unknown[#unknown + 1] = k end
+    eq(table.concat(unknown, ","), "", "warrior: no unmocked methods")
+end
+do -- a class with mana: /pmix list has no bandage list
+    local W = NewWorld()
+    W.Login()
+    W.SetBags({ { 1251, 20 } })
+    W.BagChanged()
+    W.env.SlashCmdList.POTIONMIXER("list")
+    local out = table.concat(W.printed, "\n")
+    check(out:find("mana potions:", 1, true) and not out:find("bandages:", 1, true), "mage: mana list, no bandage list")
+end
+do -- frFR: wording not parsed, amount from Data.lua
+    local W = NewWorld({ class = "ROGUE", locale = "fr" })
+    W.Login()
+    W.SetBags({ { 14530, 4 } })
+    W.BagChanged()
+    local entry = W.ns.lastRankings.bandage.top
+    eq(entry and (entry.max .. " " .. entry.source), "2000 data", "frFR bandage falls back to Data.lua")
 end
 
 ---------------------------------------------------------------------------

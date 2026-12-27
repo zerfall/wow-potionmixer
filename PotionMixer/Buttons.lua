@@ -1,6 +1,7 @@
 -- Potion Mixer: secure buttons, visuals, cooldown text, dragging, tooltip.
 -- The buttons come in pairs (potions; food and drink). Each pair sits in its
--- own holder frame and moves as one.
+-- own holder frame and moves as one. A class without mana gets a bandage
+-- button in the mana potion's place, and no drink button.
 
 local _, ns = ...
 local L = ns.L
@@ -57,9 +58,14 @@ local ART = {
 }
 local MOVE_CUE_COLOR = { 1, 0.82, 0 }
 
--- key: saved-position key (PotionMixerDB.layout[key]); actionMode: see above.
+-- Classes that never have mana.
+local NO_MANA_CLASSES = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
+
+-- key: saved-position key (PotionMixerDB.layout[key]); actionMode: see above
+-- (a button's own actionMode wins over its group's).
 -- Button kind: the ranking list it shows (see Potions.Scan); anchor: its side
--- of the pair.
+-- of the pair; mana: true = only for classes with mana, false = only for
+-- classes without; unit: who the item is used on.
 local GROUP_DEFS = {
     {
         key = "potions",
@@ -67,8 +73,14 @@ local GROUP_DEFS = {
         buttons = {
             { key = "healing", kind = "health", name = "PotionMixerHealingButton", anchor = "LEFT",
               empty = L.EMPTY_HEALING, unusable = L.UNUSABLE_HEALING },
-            { key = "mana", kind = "mana", name = "PotionMixerManaButton", anchor = "RIGHT",
+            { key = "mana", kind = "mana", name = "PotionMixerManaButton", anchor = "RIGHT", mana = true,
               empty = L.EMPTY_MANA, unusable = L.UNUSABLE_MANA },
+            -- Always the top bandage only, on yourself. No macro fall-through:
+            -- bandaging is a channel, and further /use lines during it are
+            -- not something to rely on.
+            { key = "bandage", kind = "bandage", name = "PotionMixerBandageButton", anchor = "RIGHT", mana = false,
+              actionMode = "item", unit = "player",
+              empty = L.EMPTY_BANDAGE, unusable = L.UNUSABLE_BANDAGE },
         },
     },
     {
@@ -81,7 +93,7 @@ local GROUP_DEFS = {
         buttons = {
             { key = "food", kind = "food", name = "PotionMixerFoodButton", anchor = "LEFT",
               empty = L.EMPTY_FOOD, unusable = L.UNUSABLE_FOOD },
-            { key = "drink", kind = "drink", name = "PotionMixerDrinkButton", anchor = "RIGHT",
+            { key = "drink", kind = "drink", name = "PotionMixerDrinkButton", anchor = "RIGHT", mana = true,
               empty = L.EMPTY_DRINK, unusable = L.UNUSABLE_DRINK },
         },
     },
@@ -99,6 +111,7 @@ local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or GetItemIcon
 --          moving (a Shift-drag is in progress), suspended (clicks switched off) }
 local groups = {}
 local buttons = {} -- all buttons of all groups
+local shownKinds = {} -- kind -> true for each button that exists
 
 ---------------------------------------------------------------------------
 -- Small helpers
@@ -150,7 +163,7 @@ end
 -- shift-* attributes set at creation take precedence over it.
 local function ApplyAttributes(button)
     local group = button.group
-    local mode = group.def.actionMode
+    local mode = button.def.actionMode or group.def.actionMode
     local top = TopEntry(button)
     local value
     if top and not group.suspended then
@@ -565,6 +578,7 @@ local function CreateButton(def, group)
     for _, prefix in ipairs(SHIFT_PREFIXES) do
         button:SetAttribute(prefix .. "type1", NOOP)
     end
+    if def.unit then button:SetAttribute("unit", def.unit) end
 
     button:SetScript("OnDragStart", OnDragStart)
     button:SetScript("OnDragStop", OnDragStop)
@@ -577,7 +591,7 @@ local function CreateButton(def, group)
     return button
 end
 
-local function CreateGroup(groupDef)
+local function CreateGroup(groupDef, usesMana)
     local group = { def = groupDef, buttons = {}, moving = false, suspended = false }
     group.applyPosition = function() ApplyPosition(group) end
     group.resumeActions = function()
@@ -586,17 +600,32 @@ local function CreateGroup(groupDef)
     group.frame = CreateHolder()
     ApplyPosition(group)
     for _, def in ipairs(groupDef.buttons) do
-        local button = CreateButton(def, group)
-        group.buttons[#group.buttons + 1] = button
-        buttons[#buttons + 1] = button
+        if def.mana == nil or def.mana == usesMana then
+            local button = CreateButton(def, group)
+            group.buttons[#group.buttons + 1] = button
+            buttons[#buttons + 1] = button
+            shownKinds[def.kind] = true
+        end
+    end
+    -- A lone left button (food, without drink) stays where it is in the pair;
+    -- the empty half of the holder may leave the screen.
+    if #group.buttons == 1 and group.buttons[1].def.anchor == "LEFT" and group.frame.SetClampRectInsets then
+        group.frame:SetClampRectInsets(0, -(SIZE + GAP), 0, 0)
     end
     return group
 end
 
 local function CreateAll()
+    local _, class = UnitClass("player")
+    local usesMana = not NO_MANA_CLASSES[class]
     for _, groupDef in ipairs(GROUP_DEFS) do
-        groups[#groups + 1] = CreateGroup(groupDef)
+        groups[#groups + 1] = CreateGroup(groupDef, usesMana)
     end
+end
+
+-- Whether there is a button for this ranking list (see Potions.Scan).
+function Buttons.HasKind(kind)
+    return shownKinds[kind] == true
 end
 
 -- Must run out of combat. Returns true, or false and an error message.

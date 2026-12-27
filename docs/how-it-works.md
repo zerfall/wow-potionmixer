@@ -26,7 +26,7 @@ Healthstones, mana gems, Demonic/Dark Runes and the Whipper Root / Night Dragon'
 An item counts as food (health) or drink (mana) if:
 
 - its item ID is in the `KNOWN_FOOD` table in `Data.lua` (vendor bread and water, mage food and water, manna biscuits), **or**
-- it is a consumable, isn't in `EXCLUDED_ITEMS`, and its "Use:" line restores health and/or mana **over time while seated**: `Restores 2065 health over 30 sec. Must remain seated while eating.` / `Stellt im Verlauf von 30 Sek. … wieder her. Ihr müsst beim Essen sitzen bleiben.` Bandages and other heal-over-time effects don't say "seated", so they're never offered.
+- it is a consumable, isn't in `EXCLUDED_ITEMS`, and its "Use:" line restores health and/or mana **over time while seated**: `Restores 2065 health over 30 sec. Must remain seated while eating.` / `Stellt im Verlauf von 30 Sek. … wieder her. Ihr müsst beim Essen sitzen bleiben.` Bandages and other heal-over-time effects don't say "seated", so they're never offered as food.
 
 The amount restored decides, with three refinements:
 
@@ -37,6 +37,19 @@ The amount restored decides, with three refinements:
 Manna biscuits restore health and mana, so they appear on both the food and the drink button.
 
 Each food or drink button always uses just its top item, not a macro. Food and drink have no cooldown, so a macro with several `/use` lines could eat more than one item per click. Since you can't eat or drink in combat, the macro's fall-through (see below) wouldn't help anyway, and out of combat the button follows your bags at once.
+
+## Classes without mana: the bandage button
+
+Warriors and rogues (and death knights and demon hunters, should Forever get them) never have mana. The class is read once, when the buttons are created (`NO_MANA_CLASSES` in `Buttons.lua`). On these classes the mana potion button isn't created; a bandage button (`PotionMixerBandageButton`) takes its place in the potion pair. The drink button isn't created either, and the food button stays on the left of its pair. Classes with mana get no bandage button.
+
+An item counts as a bandage if:
+
+- its item ID is in the `KNOWN_BANDAGES` table in `Data.lua` (Linen to Heavy Runecloth, with Classic amounts), **or**
+- it is a consumable, isn't in `EXCLUDED_ITEMS`, and its "Use:" line heals damage over time without "seated": `Heals 66 damage over 6 sec.` / `Heilt 6 Sek. lang 66 Punkt(e) Schaden.` / `Cura 66 p. de daño durante 6 s.` / `Sana 66 p. de daño durante 6 s.` French words a bandage like any other heal over time (`Rend 66 points de vie en 6 sec.`), so on a frFR client only the bandages in `KNOWN_BANDAGES` are found.
+
+The amount healed decides, then the item level and item ID. A bandage that needs more First Aid skill than you have is skipped if the client's `IsUsableItem` says so.
+
+The button uses just its top bandage, on yourself (`unit = "player"`), not a macro: bandaging is a channel, and what further `/use` lines would do during it isn't something to rely on. So if the stack runs out in combat, the button only moves on to the next bandage after the fight.
 
 ## The macro trade-off for potions ("Item is not ready yet")
 

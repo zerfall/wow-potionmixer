@@ -1,5 +1,5 @@
 -- Potion Mixer: bag scan, tooltip parsing, ranking and the potency cache,
--- for potions (healing, mana) and for food and drink.
+-- for potions (healing, mana), for food and drink, and for bandages.
 
 local _, ns = ...
 
@@ -153,6 +153,16 @@ for _, joiner in ipairs({ "^ to ", "^ bis ", "^ \195\160 ", "^ al ", "^ a ", "^%
     RANGE_JOINERS[#RANGE_JOINERS + 1] = joiner .. NUMBER
 end
 
+-- Bandages: the amount healed, wherever the duration stands in the sentence.
+-- frFR words a bandage like any other heal over time ("Rend 66 points de vie
+-- en 6 sec."), so there only the bandages in KNOWN_BANDAGES are found.
+local BANDAGE_PATTERNS = {
+    "%f[%a]heals " .. NUMBER .. "%D-damage",         -- enUS: "Heals 66 damage over 6 sec."
+    "%f[%a]heilt .-" .. NUMBER .. "%D-schaden",      -- deDE: "Heilt 6 Sek. lang 66 Punkt(e) Schaden."
+    "%f[%a]cura " .. NUMBER .. "%D-da\195\177o",     -- esES: "Cura 66 p. de daño durante 6 s."
+    "%f[%a]sana " .. NUMBER .. "%D-da\195\177o",     -- esMX: "Sana 66 p. de daño durante 6 s."
+}
+
 local HEALTH_WORDS = { "health", "life", "gesundheit", "leben", "vie", "salud", "vida" }
 local MANA_WORDS = { "mana", "man\195\161" } -- "maná" (esES, esMX)
 
@@ -227,18 +237,31 @@ local function ParseAmounts(clause)
     return result
 end
 
+-- "heals 66 damage over 6 sec." -> { health = {66,66}, effect = "bandage" }
+local function ParseBandage(text)
+    for _, pattern in ipairs(BANDAGE_PATTERNS) do
+        local amount = text:match(pattern)
+        if amount then
+            amount = ToNumber(amount)
+            return { health = { min = amount, max = amount }, effect = "bandage", wellFed = false }
+        end
+    end
+    return nil
+end
+
 -- Parses one tooltip line. For a "Use:" line that restores health and/or
 -- mana it returns
 --   { health = {min=,max=}?, mana = {min=,max=}?, effect = ..., wellFed = bool }
--- where effect is "instant" (a potion) or "seated" (food or drink: over time,
--- while sitting). Anything else returns nil, including bandages, other
--- over-time effects and items that trade life for mana.
+-- where effect is "instant" (a potion), "seated" (food or drink: over time,
+-- while sitting) or "bandage" (heals damage over time, not seated). Anything
+-- else returns nil, including other over-time effects and items that trade
+-- life for mana.
 function Potions.ParseUseLine(raw)
     local text = NormalizeLine(raw)
     if not HasUsePrefix(text) or ContainsAny(text, LIFE_COST_WORDS) then return nil end
     local effect = "instant"
     if MatchesAny(text, OVER_TIME_PATTERNS) then
-        if not ContainsAny(text, SEATED_WORDS) then return nil end
+        if not ContainsAny(text, SEATED_WORDS) then return ParseBandage(text) end
         effect = "seated"
     end
     local padded = text .. " "
@@ -408,12 +431,14 @@ local function MarkPending(itemID)
 end
 
 -- Seed entry for an item and its effect: KNOWN_POTIONS are "instant",
--- KNOWN_FOOD is "seated".
+-- KNOWN_FOOD is "seated", KNOWN_BANDAGES are "bandage".
 local function LookUpKnown(itemID)
     local potion = ns.KNOWN_POTIONS[itemID]
     if potion then return potion, "instant" end
     local food = ns.KNOWN_FOOD and ns.KNOWN_FOOD[itemID]
     if food then return food, "seated" end
+    local bandage = ns.KNOWN_BANDAGES and ns.KNOWN_BANDAGES[itemID]
+    if bandage then return bandage, "bandage" end
     return nil
 end
 
@@ -438,7 +463,7 @@ local function GetItemClassID(itemID)
     return (select(12, GetItemInfo(itemID)))
 end
 
--- Potency of an item, or nil if it isn't a potion, food or drink (or we
+-- Potency of an item, or nil if it isn't a potion, food, drink or bandage (or we
 -- can't tell yet; then the item is marked pending and nothing is cached).
 local function ResolvePotency(itemID)
     local cached = potencyCache[itemID]
@@ -567,10 +592,11 @@ end
 local LISTS = {
     instant = { health = "health", mana = "mana" },  -- potions
     seated  = { health = "food",   mana = "drink" }, -- food and drink
+    bandage = { health = "bandage" },
 }
 
 local function BuildEntries(counts, playerLevel)
-    local lists = { health = {}, mana = {}, food = {}, drink = {} }
+    local lists = { health = {}, mana = {}, food = {}, drink = {}, bandage = {} }
     for itemID, count in pairs(counts) do
         local potency = ResolvePotency(itemID)
         local targets = potency and LISTS[potency.effect]
@@ -606,7 +632,7 @@ local function BuildEntries(counts, playerLevel)
 end
 
 -- Scans the bags and returns
---   { health = { entries = {...}, top = entry|nil }, mana = ..., food = ..., drink = ... }, retry
+--   { health = { entries = {...}, top = entry|nil }, mana = ..., food = ..., drink = ..., bandage = ... }, retry
 -- entries are ranked best first, unusable ones last; top is the first usable
 -- entry. retry is true when some tooltip wasn't loaded yet.
 function Potions.Scan()

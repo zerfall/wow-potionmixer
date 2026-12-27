@@ -12,6 +12,7 @@ Potion Mixer is a WoW Forever addon that gives you four buttons in two pairs: **
 - **Saves your buff food.** The food button eats plain food first and keeps food that makes you *Well Fed* until it's all you have left.
 - **Mage food first.** Conjured food and water are used before bought food of the same strength.
 - **Rejuvenation potions and manna biscuits** restore both health and mana, so they show up on both buttons of their pair.
+- **Bandages for classes without mana.** A warrior or rogue has no use for mana potions and drinks, so the mana potion button becomes a button for your best bandage (used on yourself), and the drink button is left out.
 - **Works in combat.** If your best potion runs out mid-fight, the next press uses your next-best potion.
 - **Always visible.** With nothing of its kind in your bags, a button shows a greyed-out icon and stays where it is, so you always know where to click.
 - **In your language:** English, German, French and Spanish, including Latin American Spanish.
@@ -33,13 +34,13 @@ If the AddOns list marks Potion Mixer as *out of date*, tick **Load out of date 
 | What | How |
 |---|---|
 | Use the best item | Left-click the button, or press its key |
-| Bind keys | Options → Keybindings → **AddOns** → **Potion Mixer**: *Use best healing potion*, *Use best mana potion*, *Use best food*, *Use best drink*. There are no keys bound by default. |
+| Bind keys | Options → Keybindings → **AddOns** → **Potion Mixer**: *Use best healing potion*, *Use best mana potion*, *Use best bandage*, *Use best food*, *Use best drink*. There are no keys bound by default. |
 | Move the buttons | Hold **Shift** and drag either button of a pair. The two buttons of a pair move together. The potion pair and the food pair move separately. Moving doesn't work in combat. |
 | Put the buttons back | `/pmix reset` puts both pairs back where they started (below your character). |
 | See what's in your bags | `/pmix list` shows every potion, food and drink the addon found, best first |
 | Help | `/pmix` |
 
-The healing button is on the left and the mana button on the right; food is on the left and drink on the right. The positions are saved for all your characters.
+The healing button is on the left and the mana button on the right; food is on the left and drink on the right. On a class without mana the bandage button takes the mana button's place, and food stays on the left. The positions are saved for all your characters.
 
 ## Good to know
 

@@ -13,6 +13,7 @@ local concat, format = table.concat, string.format
 BINDING_HEADER_POTIONMIXER = "Potion Mixer"
 _G["BINDING_NAME_CLICK PotionMixerHealingButton:LeftButton"] = L.BINDING_HEALING
 _G["BINDING_NAME_CLICK PotionMixerManaButton:LeftButton"] = L.BINDING_MANA
+_G["BINDING_NAME_CLICK PotionMixerBandageButton:LeftButton"] = L.BINDING_BANDAGE
 _G["BINDING_NAME_CLICK PotionMixerFoodButton:LeftButton"] = L.BINDING_FOOD
 _G["BINDING_NAME_CLICK PotionMixerDrinkButton:LeftButton"] = L.BINDING_DRINK
 
@@ -281,6 +282,7 @@ end
 local LIST_HEADINGS = {
     { kind = "health", heading = L.LIST_HEALING },
     { kind = "mana",   heading = L.LIST_MANA },
+    { kind = "bandage", heading = L.LIST_BANDAGE },
     { kind = "food",   heading = L.LIST_FOOD },
     { kind = "drink",  heading = L.LIST_DRINK },
 }
@@ -302,12 +304,14 @@ local function PrintRankings()
     end
     for _, list in ipairs(LIST_HEADINGS) do
         local ranking = rankings[list.kind]
-        ns.Print(list.heading)
-        if #ranking.entries == 0 then print("  " .. L.LIST_NONE) end
-        for _, entry in ipairs(ranking.entries) do
-            print(format("  %s %s x%d (%s) [%s]%s",
-                entry == ranking.top and ">" or " ", entry.name, entry.count,
-                ns.Potions.AmountText(entry), SOURCE_NAMES[entry.source] or entry.source, EntryTags(entry)))
+        if ns.Buttons.HasKind(list.kind) then -- only the lists this character has a button for
+            ns.Print(list.heading)
+            if #ranking.entries == 0 then print("  " .. L.LIST_NONE) end
+            for _, entry in ipairs(ranking.entries) do
+                print(format("  %s %s x%d (%s) [%s]%s",
+                    entry == ranking.top and ">" or " ", entry.name, entry.count,
+                    ns.Potions.AmountText(entry), SOURCE_NAMES[entry.source] or entry.source, EntryTags(entry)))
+            end
         end
     end
 end

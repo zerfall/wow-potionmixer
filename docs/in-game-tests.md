@@ -33,3 +33,7 @@ These checks cover points that couldn't be verified without the game:
 | 22 | Hover a button, then press and release Shift | Both buttons of that pair get a gold border while Shift is held (the other pair doesn't), and the ranked list stays in the tooltip |
 | 23 | Note any red error text after a successful potion use | "Item is not ready yet" is the known macro trade-off (see [How it works](how-it-works.md#the-macro-trade-off-for-potions-item-is-not-ready-yet)). Anything else is unexpected. |
 | 24 | Put the buttons next to your action bar and compare them | Same frame, rounded icon corners, mouseover glow, pressed look, cooldown swipe and hotkey/count text. A plain or empty square instead of the frame means an atlas name didn't resolve on this client. |
+| 25 | Log in on a warrior or rogue with no bandages | Three buttons: healing potion, a greyed Linen Bandage where the mana button would be, and food below the healing potion. No mana or drink button. |
+| 26 | On that character, carry two kinds of bandage, one of which needs more First Aid than you have; click the bandage button with an enemy, a friend and nothing targeted | The best bandage you can use is shown, the other is greyed in the tooltip. Each click bandages **you**. In combat too. |
+| 27 | On that character, Shift-drag the food button to the right edge of the screen | The button itself reaches the edge (the empty drink half of the pair doesn't stop it) |
+| 28 | Log in on a class with mana | Four buttons as before, no bandage button. *Use best bandage* in the key bindings does nothing. |

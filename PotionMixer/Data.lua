@@ -1,6 +1,6 @@
 -- Potion Mixer: seed data.
 --
--- Checked against Wowhead's Classic and WoW Forever tooltips on 2026-11-22;
+-- Potions checked against Wowhead's Classic and WoW Forever tooltips on 2026-11-22;
 -- where they differ, the Forever value is used (only 4596 differs). Amounts
 -- parsed from the client's own tooltip always win, these are only the
 -- fallback. Add items Forever introduces here.
@@ -77,6 +77,23 @@ ns.KNOWN_FOOD = {
     [19301] = { name = "Alterac Manna Biscuit",      kind = "both",   amount = 4240, level = 51 },
 }
 
+-- Bandages: heal over a few seconds, need the First Aid skill (no level).
+-- Classic values; the battleground bandages aren't listed and are found
+-- through their tooltip (enUS, deDE, esES/esMX).
+-- amount: total healed
+ns.KNOWN_BANDAGES = {
+    [1251]  = { name = "Linen Bandage",           kind = "health", amount = 66,   level = 0 },
+    [2581]  = { name = "Heavy Linen Bandage",     kind = "health", amount = 114,  level = 0 },
+    [3530]  = { name = "Wool Bandage",            kind = "health", amount = 161,  level = 0 },
+    [3531]  = { name = "Heavy Wool Bandage",      kind = "health", amount = 301,  level = 0 },
+    [6450]  = { name = "Silk Bandage",            kind = "health", amount = 400,  level = 0 },
+    [6451]  = { name = "Heavy Silk Bandage",      kind = "health", amount = 640,  level = 0 },
+    [8544]  = { name = "Mageweave Bandage",       kind = "health", amount = 800,  level = 0 },
+    [8545]  = { name = "Heavy Mageweave Bandage", kind = "health", amount = 1104, level = 0 },
+    [14529] = { name = "Runecloth Bandage",       kind = "health", amount = 1360, level = 0 },
+    [14530] = { name = "Heavy Runecloth Bandage", kind = "health", amount = 2000, level = 0 },
+}
+
 -- Items that restore health or mana but are not potions and don't share the
 -- potion cooldown. They are never offered on any button, whatever their
 -- tooltip says.
@@ -105,4 +122,5 @@ ns.PLACEHOLDER_ITEMS = {
     mana   = 2455, -- Minor Mana Potion
     food   = 4540, -- Tough Hunk of Bread
     drink  = 159,  -- Refreshing Spring Water
+    bandage = 1251, -- Linen Bandage
 }

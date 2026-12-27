@@ -7,11 +7,11 @@
 | `PotionMixer/` | The addon itself, the folder that goes into `Interface/AddOns` |
 | `PotionMixer/PotionMixer.toc` | Addon metadata, the load order and the CurseForge and Wago project IDs |
 | `PotionMixer/Locales.lua` | The addon's own texts in English, German, French, Spanish and Latin American Spanish |
-| `PotionMixer/Data.lua` | Known potions, food and drink, excluded items and the empty-button placeholders |
+| `PotionMixer/Data.lua` | Known potions, food, drink and bandages, excluded items and the empty-button placeholders |
 | `PotionMixer/Potions.lua` | Bag scan, tooltip parsing and ranking |
 | `PotionMixer/Buttons.lua` | The secure buttons, their art, tooltips and moving |
 | `PotionMixer/Core.lua` | Events, saved variables, the combat queue and the slash commands |
-| `PotionMixer/Bindings.xml` | The four key bindings |
+| `PotionMixer/Bindings.xml` | The five key bindings |
 | `PotionMixer/Media/Logo.tga` | The icon in the game's AddOns list |
 | `tests/harness.lua` | The test harness |
 | `logos/` | The logo and its generator |
